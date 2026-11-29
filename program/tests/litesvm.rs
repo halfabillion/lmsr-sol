@@ -295,3 +295,301 @@ fn compute_units_n8() {
     println!("compute units, n=8: buy(first, creates position) = {buy}, sell = {sell}");
     assert!(buy < 600_000 && sell < 600_000, "client requests 600k CU");
 }
+
+// ---------------------------------------------------------------------------
+// v0.2: trade fees, Pyth-settled price markets, fee withdrawal.
+// ---------------------------------------------------------------------------
+use lmsr_sol::MarketConfig;
+
+const PYTH_RECEIVER: Address = Address::from_str_const("rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ");
+const FEED: [u8; 32] = [0xef; 32];
+const T0: i64 = 1_800_000_000;
+
+fn set_time(e: &mut Env, t: i64) {
+    let mut c = e.svm.get_sysvar::<solana_clock::Clock>();
+    c.unix_timestamp = t;
+    e.svm.set_sysvar(&c);
+}
+
+/// A PriceUpdateV2 account as the Pyth receiver writes it (Full verification).
+fn price_update(e: &mut Env, feed: [u8; 32], price: i64, expo: i32, prev: i64, publish: i64, owner: Address) -> Address {
+    price_update_at(e, Address::new_unique(), feed, price, expo, prev, publish, owner)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn price_update_at(e: &mut Env, addr: Address, feed: [u8; 32], price: i64, expo: i32, prev: i64, publish: i64, owner: Address) -> Address {
+    let mut d = Vec::with_capacity(134);
+    d.extend_from_slice(&lmsr_sol::PRICE_UPDATE_V2_DISC);
+    d.extend_from_slice(&[7u8; 32]); // write authority
+    d.push(1); // VerificationLevel::Full
+    d.extend_from_slice(&feed);
+    d.extend_from_slice(&price.to_le_bytes());
+    d.extend_from_slice(&1_000u64.to_le_bytes()); // conf
+    d.extend_from_slice(&expo.to_le_bytes());
+    d.extend_from_slice(&publish.to_le_bytes());
+    d.extend_from_slice(&prev.to_le_bytes());
+    d.extend_from_slice(&price.to_le_bytes()); // ema price
+    d.extend_from_slice(&1_000u64.to_le_bytes()); // ema conf
+    d.extend_from_slice(&123u64.to_le_bytes()); // posted slot
+    d.resize(134, 0);
+    let rent = e.svm.minimum_balance_for_rent_exemption(134);
+    e.svm.set_account(addr, Account { lamports: rent, data: d, owner, executable: false, rent_epoch: 0 }).unwrap();
+    addr
+}
+
+fn create_v2(e: &mut Env, auth: &Keypair, auth_ta: &Address, id: u64, n: u8, b_wad: u128, cfg: MarketConfig) -> Result<(Address, Address), String> {
+    let (m, v) = e.pdas(&auth.pubkey(), id);
+    let ix = Instruction {
+        program_id: e.program,
+        accounts: vec![
+            AccountMeta::new(auth.pubkey(), true),
+            AccountMeta::new(m, false),
+            AccountMeta::new(v, false),
+            AccountMeta::new_readonly(e.mint, false),
+            AccountMeta::new(*auth_ta, false),
+            AccountMeta::new_readonly(TOKEN, false),
+            AccountMeta::new_readonly(SYSTEM, false),
+        ],
+        data: LmsrInstruction::CreateMarketV2 { market_id: id, n, b_wad, cfg }.pack(),
+    };
+    e.send(auth, ix).map(|_| (m, v))
+}
+
+fn resolve_oracle(e: &mut Env, payer: &Keypair, m: &Address, upd: &Address) -> Result<u64, String> {
+    let ix = Instruction {
+        program_id: e.program,
+        accounts: vec![AccountMeta::new(*m, false), AccountMeta::new_readonly(*upd, false)],
+        data: LmsrInstruction::ResolveWithOracle.pack(),
+    };
+    e.send(payer, ix)
+}
+
+fn withdraw_fees(e: &mut Env, auth: &Keypair, m: &Address, v: &Address, dst: &Address) -> Result<u64, String> {
+    let ix = Instruction {
+        program_id: e.program,
+        accounts: vec![
+            AccountMeta::new_readonly(auth.pubkey(), true),
+            AccountMeta::new(*m, false),
+            AccountMeta::new(*v, false),
+            AccountMeta::new(*dst, false),
+            AccountMeta::new_readonly(TOKEN, false),
+        ],
+        data: LmsrInstruction::WithdrawFees.pack(),
+    };
+    e.send(auth, ix)
+}
+
+/// "SOL >= $150.00 at T0+3600": strike 15000 * 10^-2, Pyth price expo -8.
+fn sol_cfg(fee_bps: u16) -> MarketConfig {
+    MarketConfig { fee_bps, oracle: 1, feed_id: FEED, strike: 15_000, strike_expo: -2, expiry: T0 + 3_600, max_delay: 60 }
+}
+
+#[test]
+fn instruction_v2_roundtrip() {
+    for ix in [
+        LmsrInstruction::CreateMarketV2 { market_id: 9, n: 2, b_wad: 5 * WAD, cfg: sol_cfg(30) },
+        LmsrInstruction::ResolveWithOracle,
+        LmsrInstruction::WithdrawFees,
+    ] {
+        assert_eq!(LmsrInstruction::unpack(&ix.pack()).unwrap(), ix);
+    }
+    // Same bytes as app/lmsr.js ixCreateMarketV2 (checked in app/test-lmsr.mjs).
+    let cfg = MarketConfig { expiry: 1_800_003_600, fee_bps: 30, ..sol_cfg(0) };
+    let js = "050900000000000000020000f4448291634500000000000000001e0001efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef983a000000000000feffffff10e0496b000000003c00000000";
+    let rs: String = LmsrInstruction::CreateMarketV2 { market_id: 9, n: 2, b_wad: 5 * WAD, cfg }.pack().iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(rs, js);
+    assert!(lmsr_sol::at_or_above(15_000_000_000, -8, 15_000, -2).unwrap());
+    // SOL/USD sponsored push feed, as read live on devnet and mainnet on 29 Nov 2026.
+    let sol: [u8; 32] = core::array::from_fn(|i| u8::from_str_radix(&"ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d"[2 * i..2 * i + 2], 16).unwrap());
+    assert_eq!(lmsr_sol::push_feed_address(&sol).to_string(), "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE");
+    assert!(!lmsr_sol::at_or_above(14_999_999_999, -8, 15_000, -2).unwrap());
+}
+
+#[test]
+fn fees_accrue_outside_reserve_and_winners_still_paid() {
+    let mut e = Env::new();
+    let (auth, auth_ta) = e.user(1_000 * UNIT);
+    let (m, v) = create_v2(&mut e, &auth, &auth_ta, 1, 3, 10 * WAD, MarketConfig { fee_bps: 100, ..Default::default() }).unwrap();
+    let (t, ta) = e.user(1_000 * UNIT);
+    let before = e.balance(&ta);
+    e.buy(&t, &ta, &m, &v, 1, 5 * UNIT, u64::MAX).unwrap();
+    let paid = before - e.balance(&ta);
+    let fee1 = e.market(&m).fees_accrued;
+    assert!(fee1 > 0 && fee1 * 100 >= paid - fee1, "1% fee on top of cost");
+    // Slippage bound includes the fee.
+    let err = e.buy(&t, &ta, &m, &v, 1, UNIT, 1).unwrap_err();
+    assert!(err.contains(&custom(4)), "{err}");
+    e.sell(&t, &ta, &m, &v, 1, 2 * UNIT, 0).unwrap();
+    let fee2 = e.market(&m).fees_accrued;
+    assert!(fee2 > fee1);
+    // Only the authority can take fees; it gets exactly fees_accrued.
+    let err = withdraw_fees(&mut e, &t, &m, &v, &ta).unwrap_err();
+    assert!(err.contains(&custom(7)), "{err}");
+    let a0 = e.balance(&auth_ta);
+    withdraw_fees(&mut e, &auth, &m, &v, &auth_ta).unwrap();
+    assert_eq!(e.balance(&auth_ta) - a0, fee2);
+    assert_eq!(e.market(&m).fees_accrued, 0);
+    // Winner is still paid in full after fees were withdrawn.
+    e.resolve(&auth, &m, 1).unwrap();
+    e.redeem(&t, &ta, &m, &v).unwrap();
+    assert_eq!(e.position(&m, &t.pubkey()).shares, [0; 8]);
+    // Fee cap.
+    let err = create_v2(&mut e, &auth, &auth_ta, 2, 2, WAD, MarketConfig { fee_bps: 1_001, ..Default::default() }).unwrap_err();
+    assert!(err.contains(&custom(13)), "{err}");
+}
+
+#[test]
+fn pyth_market_settles_itself_from_covering_update() {
+    let mut e = Env::new();
+    set_time(&mut e, T0);
+    let (auth, auth_ta) = e.user(1_000 * UNIT);
+    let (m, v) = create_v2(&mut e, &auth, &auth_ta, 7, 2, 10 * WAD, sol_cfg(25)).unwrap();
+    let (yes, yes_ta) = e.user(1_000 * UNIT);
+    let (no, no_ta) = e.user(1_000 * UNIT);
+    e.buy(&yes, &yes_ta, &m, &v, 1, 8 * UNIT, u64::MAX).unwrap();
+    e.buy(&no, &no_ta, &m, &v, 0, 3 * UNIT, u64::MAX).unwrap();
+    let exp = T0 + 3_600;
+    // Creator cannot resolve an oracle market by hand.
+    let err = e.resolve(&auth, &m, 0).unwrap_err();
+    assert!(err.contains(&custom(20)), "{err}");
+    // Settlement before expiry is refused.
+    let early = price_update(&mut e, FEED, 16_000_000_000, -8, exp - 1, exp, PYTH_RECEIVER);
+    let err = resolve_oracle(&mut e, &yes, &m, &early).unwrap_err();
+    assert!(err.contains(&custom(16)), "{err}");
+    // Trading stops at expiry.
+    set_time(&mut e, exp + 5);
+    let err = e.buy(&yes, &yes_ta, &m, &v, 1, UNIT, u64::MAX).unwrap_err();
+    assert!(err.contains(&custom(15)), "{err}");
+    // Wrong program owner (a spoofed account) is refused.
+    let fake = price_update(&mut e, FEED, 1, -8, exp - 1, exp + 1, Address::new_unique());
+    let err = resolve_oracle(&mut e, &yes, &m, &fake).unwrap_err();
+    assert!(err.contains(&custom(17)), "{err}");
+    // Wrong feed is refused.
+    let other = price_update(&mut e, [1; 32], 16_000_000_000, -8, exp - 1, exp + 1, PYTH_RECEIVER);
+    let err = resolve_oracle(&mut e, &yes, &m, &other).unwrap_err();
+    assert!(err.contains(&custom(18)), "{err}");
+    // An update that does not cover the expiry instant (cherry-picked later price) is refused.
+    let later = price_update(&mut e, FEED, 20_000_000_000, -8, exp + 2, exp + 3, PYTH_RECEIVER);
+    let err = resolve_oracle(&mut e, &yes, &m, &later).unwrap_err();
+    assert!(err.contains(&custom(19)), "{err}");
+    // A covering update published too late (> max_delay) is refused.
+    let slow = price_update(&mut e, FEED, 20_000_000_000, -8, exp - 1, exp + 61, PYTH_RECEIVER);
+    let err = resolve_oracle(&mut e, &yes, &m, &slow).unwrap_err();
+    assert!(err.contains(&custom(19)), "{err}");
+    // The covering update: $149.99 < $150.00, so NO (outcome 0) wins. Anyone can submit it.
+    let cover = price_update(&mut e, FEED, 14_999_000_000, -8, exp - 1, exp + 1, PYTH_RECEIVER);
+    let (keeper, _) = e.user(0);
+    resolve_oracle(&mut e, &keeper, &m, &cover).unwrap();
+    let mk = e.market(&m);
+    assert_eq!((mk.status, mk.winner), (1, 0));
+    let err = resolve_oracle(&mut e, &keeper, &m, &cover).unwrap_err();
+    assert!(err.contains(&custom(5)), "{err}");
+    let b0 = e.balance(&no_ta);
+    e.redeem(&no, &no_ta, &m, &v).unwrap();
+    assert_eq!(e.balance(&no_ta) - b0, 3 * UNIT);
+    let err = e.redeem(&yes, &yes_ta, &m, &v).unwrap_err();
+    assert!(err.contains(&custom(10)), "{err}");
+    // Vault still covers the fees after paying the winner.
+    assert!(e.balance(&v) >= e.market(&m).fees_accrued);
+}
+
+#[test]
+fn pyth_market_config_guards_and_fallback() {
+    let mut e = Env::new();
+    set_time(&mut e, T0);
+    let (auth, auth_ta) = e.user(1_000 * UNIT);
+    for (id, n, cfg) in [
+        (20, 3, sol_cfg(0)),                                            // price markets are binary
+        (21, 2, MarketConfig { expiry: T0 - 1, ..sol_cfg(0) }),        // expiry in the past
+        (22, 2, MarketConfig { max_delay: 0, ..sol_cfg(0) }),          // no settlement window
+        (23, 2, MarketConfig { feed_id: [0; 32], ..sol_cfg(0) }),      // no feed
+        (24, 2, MarketConfig { oracle: 0, ..sol_cfg(0) }),             // stray oracle fields on a manual market
+        (25, 2, MarketConfig { oracle: 9, ..sol_cfg(0) }),             // unknown oracle kind
+    ] {
+        let err = create_v2(&mut e, &auth, &auth_ta, id, n, WAD, cfg).unwrap_err();
+        assert!(err.contains(&custom(14)), "id {id}: {err}");
+    }
+    // If no covering update is ever posted, the creator can resolve only after the fallback delay.
+    let (m, _) = create_v2(&mut e, &auth, &auth_ta, 30, 2, WAD, sol_cfg(0)).unwrap();
+    set_time(&mut e, T0 + 3_600 + 60 + lmsr_sol::FALLBACK_SECS);
+    let err = e.resolve(&auth, &m, 1).unwrap_err();
+    assert!(err.contains(&custom(20)), "{err}");
+    set_time(&mut e, T0 + 3_600 + 60 + lmsr_sol::FALLBACK_SECS + 1);
+    e.resolve(&auth, &m, 1).unwrap();
+    assert_eq!(e.market(&m).winner, 1);
+}
+
+#[test]
+fn random_sequences_with_fees_stay_solvent_after_fee_withdrawal() {
+    let mut seed: u64 = 20261201;
+    let mut rnd = move |hi: u64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) % hi
+    };
+    for (round, n) in [2u8, 3, 8].into_iter().enumerate() {
+        let mut e = Env::new();
+        let (auth, auth_ta) = e.user(10_000 * UNIT);
+        let b = (5 + rnd(200) as u128) * WAD;
+        let fee_bps = [10u16, 100, 1_000][round];
+        let (m, v) = create_v2(&mut e, &auth, &auth_ta, round as u64, n, b, MarketConfig { fee_bps, ..Default::default() }).unwrap();
+        let traders: Vec<(Keypair, Address)> = (0..4).map(|_| e.user(100_000 * UNIT)).collect();
+        for _ in 0..40 {
+            let (t, ta) = &traders[rnd(4) as usize];
+            let o = rnd(n as u64) as u8;
+            let held = e.svm.get_account(&e.pos(&m, &t.pubkey())).map(|_| e.position(&m, &t.pubkey()).shares[o as usize]).unwrap_or(0);
+            if held > 0 && rnd(2) == 0 {
+                e.sell(t, ta, &m, &v, o, 1 + rnd(held), 0).unwrap();
+            } else {
+                e.buy(t, ta, &m, &v, o, 1 + rnd(3 * (b / WAD) as u64 * UNIT), u64::MAX).unwrap();
+            }
+            let mk = e.market(&m);
+            let worst = mk.q.iter().max().unwrap() / 10u128.pow(12);
+            assert!(e.balance(&v) as u128 >= worst + mk.fees_accrued as u128, "reserve + fees not covered");
+            if rnd(10) == 0 && mk.fees_accrued > 0 {
+                withdraw_fees(&mut e, &auth, &m, &v, &auth_ta).unwrap();
+            }
+        }
+        let winner = rnd(n as u64) as u8;
+        e.resolve(&auth, &m, winner).unwrap();
+        if e.market(&m).fees_accrued > 0 {
+            withdraw_fees(&mut e, &auth, &m, &v, &auth_ta).unwrap();
+        }
+        for (t, ta) in &traders {
+            let s = e.svm.get_account(&e.pos(&m, &t.pubkey())).map(|_| e.position(&m, &t.pubkey()).shares[winner as usize]).unwrap_or(0);
+            if s > 0 {
+                let b0 = e.balance(ta);
+                e.redeem(t, ta, &m, &v).unwrap();
+                assert_eq!(e.balance(ta) - b0, s);
+            }
+        }
+    }
+}
+
+#[test]
+fn pyth_push_feed_market_settles_from_sponsored_account_only() {
+    let mut e = Env::new();
+    set_time(&mut e, T0);
+    let (auth, auth_ta) = e.user(1_000 * UNIT);
+    let cfg = MarketConfig { oracle: 2, max_delay: 45, ..sol_cfg(0) };
+    let (m, v) = create_v2(&mut e, &auth, &auth_ta, 40, 2, 10 * WAD, cfg).unwrap();
+    let (yes, yes_ta) = e.user(1_000 * UNIT);
+    e.buy(&yes, &yes_ta, &m, &v, 1, 4 * UNIT, u64::MAX).unwrap();
+    let exp = T0 + 3_600;
+    set_time(&mut e, exp + 20);
+    let push = a(lmsr_sol::push_feed_address(&FEED));
+    // A look-alike account at another address is refused, even with valid data.
+    let other = price_update(&mut e, FEED, 15_100_000_000, -8, exp + 9, exp + 10, PYTH_RECEIVER);
+    let err = resolve_oracle(&mut e, &yes, &m, &other).unwrap_err();
+    assert!(err.contains(&custom(19)), "{err}");
+    // The sponsored account still holding a pre-expiry push is refused.
+    price_update_at(&mut e, push, FEED, 15_100_000_000, -8, exp - 13, exp - 12, PYTH_RECEIVER);
+    let err = resolve_oracle(&mut e, &yes, &m, &push).unwrap_err();
+    assert!(err.contains(&custom(19)), "{err}");
+    // First push inside the window ($151.00 >= $150.00): YES wins.
+    price_update_at(&mut e, push, FEED, 15_100_000_000, -8, exp + 9, exp + 10, PYTH_RECEIVER);
+    resolve_oracle(&mut e, &yes, &m, &push).unwrap();
+    assert_eq!(e.market(&m).winner, 1);
+    let b0 = e.balance(&yes_ta);
+    e.redeem(&yes, &yes_ta, &m, &v).unwrap();
+    assert_eq!(e.balance(&yes_ta) - b0, 4 * UNIT);
+}

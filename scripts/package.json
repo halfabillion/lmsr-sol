@@ -4,7 +4,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "smoke": "tsx smoke.ts"
+    "smoke": "tsx smoke.ts",
+    "oracle-smoke": "tsx oracle-smoke.ts"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.9",

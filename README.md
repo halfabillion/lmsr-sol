@@ -33,6 +33,36 @@ create_market, buy, sell, the 1-base-unit round-trip proof, resolve and redeem, 
 | `Resolve { winner }` | creator | Closes trading and fixes the winning outcome |
 | `Redeem` | share holder | Receives 1 collateral base unit per winning share |
 
+**v0.2 (branch `prep/v0.2-oracle-fees-ui`, not yet deployed):**
+
+| Instruction | Who | Effect |
+|---|---|---|
+| `CreateMarketV2 { …, fee_bps, oracle, feed_id, strike, strike_expo, expiry, max_delay }` | creator | Same as `CreateMarket`, plus an optional trade fee (≤ 10%) and an optional Pyth price rule: "outcome 1 wins if the price is ≥ strike at expiry" |
+| `ResolveWithOracle` | **anyone** | Settles a price market from a verified Pyth `PriceUpdateV2` account. No trusted resolver |
+| `WithdrawFees` | creator | Pays out the fees held in the vault |
+
+Price markets stop trading at `expiry` and settle in one of two modes:
+
+- **Pull (`oracle = 1`)**: the settler posts the Pyth update that *covers* the
+  expiry second, `prev_publish_time < expiry ≤ publish_time`, published within
+  `max_delay`. That update is unique, so whoever settles cannot choose a
+  favourable price. (Fetching it from Hermes needs a Pyth API key.)
+- **Push (`oracle = 2`)**: the settler passes Pyth's sponsored push-feed account
+  for that feed (address checked on-chain). The first push published in
+  `[expiry, expiry + max_delay]` settles it. No API key needed; either side can
+  race to settle.
+
+The account must be owned by the Pyth receiver program, carry the
+`PriceUpdateV2` discriminator, be `Full`-verified and match the market's feed id.
+The creator cannot resolve a price market by hand unless no valid update
+arrived and 3 days have passed after the settlement window.
+
+Fees are charged on top of a buy's cost and out of a sell's payout (rounded
+up) and kept in the vault outside the LMSR reserve, so the solvency argument for
+winners does not change. A seeded random-sequence test with fees of 0.1%, 1% and
+10%, withdrawing fees at random points, checks that every winner is still paid
+in full.
+
 Shares are counted in the collateral's base units (with a 6-decimal mint,
 1 share = 0.000001 tokens; 1,000,000 shares pay 1 token if they win).
 `max_cost` / `min_payout` protect traders from slippage.
@@ -92,13 +122,25 @@ Full output of the last run: [`docs/TEST_OUTPUT.txt`](docs/TEST_OUTPUT.txt).
 | `math` unit tests (6) | `exp`/`ln` against known constants, flat-book cost = `b·ln n`, input validation, unit conversion direction, dust |
 | `math/tests/vectors.rs` (306 cases) | Against 80-digit `decimal` reference values (`scripts/vectors.py`): cost and prices within budget, buy ≥ exact, sell ≤ exact, subsidy ≥ `b·ln n` |
 | `math/tests/props.rs` (6 properties × 512 random cases) | **No dust drain**: buy→sell round trips always lose, 1-wei round trips pay 0, random single-trader sequences closed out in token base units never profit. **Prices sum to 1**: sum ≤ 1.0 and ≥ 1.0 − 16n wei. **Maker loss ≤ b·ln(n)** after every step of random multi-trade sequences, and the vault stays solvent. Monotone costs |
-| `program/tests/litesvm.rs` (5) | The compiled `.so` in LiteSVM with the real SPL Token program: full lifecycle, on-chain round trips at many sizes, seeded random 40-trade sequences for n = 2, 3, 5, 8 (vault ≥ largest outstanding outcome after every trade, all winners paid), error paths (slippage, bad outcome, over-sell, unauthorized resolve, early/double redeem), compute units |
+| `program/tests/litesvm.rs` v0.2 (6 more, 11 total) | Instruction encoding (identical bytes to the web client), fees (slippage includes the fee, only the creator withdraws, winners still paid), random sequences with fees and fee withdrawals, Pyth pull settlement (before expiry, spoofed owner, wrong feed, non-covering update, late update all refused; covering update settles; anyone can call), Pyth push settlement (only the sponsored feed address, only a push inside the window), config guards and the creator fallback |
+| `program/tests/litesvm.rs` v0.1 (5) | The compiled `.so` in LiteSVM with the real SPL Token program: full lifecycle, on-chain round trips at many sizes, seeded random 40-trade sequences for n = 2, 3, 5, 8 (vault ≥ largest outstanding outcome after every trade, all winners paid), error paths (slippage, bad outcome, over-sell, unauthorized resolve, early/double redeem), compute units |
 
 Compute: an n = 8 buy that also creates the trader's position uses about
 247k CU and an n = 8 sell about 435k CU (the test asserts both stay under 600k). Clients should request 600k CU with a
 `SetComputeUnitLimit` instruction (the smoke script does).
 
 To regenerate the reference vectors: `python3 scripts/vectors.py`.
+
+## Trading page (devnet)
+
+`app/index.html` is a static page (no build step) for one market:
+`app/index.html?market=<market address>[&program=<id>&q=<question>&outcomes=A|B|C]`.
+It reads the market account, shows live LMSR prices per outcome, the fee and
+vault balance, and for price markets the rule, the live Pyth price read
+straight from the on-chain push feed, and a countdown to expiry. With Phantom
+on devnet it quotes and sends buys and sells (with a slippage limit) and
+redeems after resolution. `node app/test-lmsr.mjs` checks its decoder and
+instruction encoder against the program's layout.
 
 ## Devnet
 
@@ -149,14 +191,16 @@ keypairs, `.secrets/`, `target/` and `node_modules/`).
 ```
 math/      lmsr-math: no_std WAD fixed-point LMSR (exp, ln, cost, prices, buy/sell, subsidy)
 program/   lmsr-sol: native Solana program (solana-program only; raw CPI to System and SPL Token)
-scripts/   vectors.py (reference vectors), smoke.ts (devnet/localnet client), deploy-devnet.sh
+scripts/   vectors.py (reference vectors), smoke.ts (devnet/localnet client), oracle-smoke.ts (v0.2 price market + keeper), deploy-devnet.sh
+app/       static devnet trading page (index.html, app.js) and lmsr.js decoder/encoder with node tests
 docs/      TEST_OUTPUT.txt, DEVNET.md, smoke results
 ```
 
 ## Limitations
 
-- Single resolver (the market creator); no oracle, dispute or timeout/cancel
-  path yet (lmsr-fe has a cancel/refund path that is not ported yet).
+- Non-price markets still have a single resolver (the creator); no dispute
+  or cancel/refund path yet (lmsr-fe has one that is not ported yet).
+- Price markets compare the Pyth price only, not its confidence interval.
 - No sweep of the leftover subsidy after resolution yet.
 - SPL Token (classic) only; Token-2022 mints are rejected.
 - Not audited. Devnet only.

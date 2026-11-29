@@ -7,8 +7,16 @@ pub const POSITION_DISC: u8 = 2;
 pub const STATUS_OPEN: u8 = 0;
 pub const STATUS_RESOLVED: u8 = 1;
 
-/// 8 header + 3*32 keys + 8 id + 16 b + 8 subsidy + 8*16 q = 264
-pub const MARKET_LEN: usize = 264;
+/// v0.1 layout: 8 header + 3*32 keys + 8 id + 16 b + 8 subsidy + 8*16 q = 264.
+/// v0.2 appends a 72-byte tail (fees + oracle config) = 336.
+pub const MARKET_LEN: usize = 336;
+/// No oracle: the creator resolves.
+pub const ORACLE_NONE: u8 = 0;
+/// Pyth pull-oracle price market: outcome 1 = price >= strike at expiry, outcome 0 = below.
+pub const ORACLE_PYTH: u8 = 1;
+/// Same rule, settled from Pyth's sponsored push-feed account for the feed (shard 0):
+/// the first push published in [expiry, expiry + max_delay] can settle it.
+pub const ORACLE_PYTH_PUSH: u8 = 2;
 /// 8 header + 2*32 keys + 8*8 shares = 136
 pub const POSITION_LEN: usize = 136;
 
@@ -30,6 +38,22 @@ pub struct Market {
     pub subsidy: u64,
     /// Outstanding shares per outcome, in WAD.
     pub q: [u128; MAX_OUTCOMES],
+    /// Trade fee in basis points, charged on top of buy cost and out of sell payout.
+    pub fee_bps: u16,
+    /// Fees held in the vault on top of the LMSR reserve, in base units.
+    pub fees_accrued: u64,
+    /// ORACLE_NONE or ORACLE_PYTH.
+    pub oracle: u8,
+    /// Pyth feed id (32 bytes) for ORACLE_PYTH.
+    pub feed_id: [u8; 32],
+    /// Strike price as mantissa * 10^strike_expo.
+    pub strike: i64,
+    pub strike_expo: i32,
+    /// Unix seconds. Trading stops at expiry; settlement uses the Pyth update
+    /// that covers this instant (prev_publish_time < expiry <= publish_time).
+    pub expiry: i64,
+    /// Seconds after expiry within which the covering update must be published.
+    pub max_delay: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +93,14 @@ impl Market {
             b_wad: u128::from_le_bytes(d[112..128].try_into().unwrap()),
             subsidy: u64::from_le_bytes(d[128..136].try_into().unwrap()),
             q,
+            fee_bps: u16::from_le_bytes(d[264..266].try_into().unwrap()),
+            oracle: d[266],
+            max_delay: u32::from_le_bytes(d[268..272].try_into().unwrap()),
+            fees_accrued: u64::from_le_bytes(d[272..280].try_into().unwrap()),
+            feed_id: d[280..312].try_into().unwrap(),
+            strike: i64::from_le_bytes(d[312..320].try_into().unwrap()),
+            strike_expo: i32::from_le_bytes(d[320..324].try_into().unwrap()),
+            expiry: i64::from_le_bytes(d[328..336].try_into().unwrap()),
         })
     }
 
@@ -94,6 +126,16 @@ impl Market {
             let at = 136 + 16 * k;
             d[at..at + 16].copy_from_slice(&qk.to_le_bytes());
         }
+        d[264..266].copy_from_slice(&self.fee_bps.to_le_bytes());
+        d[266] = self.oracle;
+        d[267] = 0;
+        d[268..272].copy_from_slice(&self.max_delay.to_le_bytes());
+        d[272..280].copy_from_slice(&self.fees_accrued.to_le_bytes());
+        d[280..312].copy_from_slice(&self.feed_id);
+        d[312..320].copy_from_slice(&self.strike.to_le_bytes());
+        d[320..324].copy_from_slice(&self.strike_expo.to_le_bytes());
+        d[324..328].copy_from_slice(&[0; 4]);
+        d[328..336].copy_from_slice(&self.expiry.to_le_bytes());
         Ok(())
     }
 }

@@ -1,0 +1,28 @@
+{
+  "cluster": "localnet",
+  "program_id": "Dxm328PxGrEopX3Xtf9A17UkPTptRUKzgMoEicgySSo",
+  "market": "3w68AvModLzCvajHiBZ2dzPJwc45tvdg16SuPiQpBuxo",
+  "mint": "AL6LMGNNXVvDhBk1TAM7tF3MX8RZHYJQUKMVghyeHknE",
+  "push_feed": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+  "strike_usd": 70,
+  "expiry": 1795981106,
+  "max_delay": 120,
+  "fee_bps": 50,
+  "settlement": {
+    "price_usd": 72.17456112,
+    "publish_time": 1795981140,
+    "winner": "YES"
+  },
+  "redeemed_base_units": "30000000",
+  "fees_withdrawn_base_units": "126249",
+  "signatures": {
+    "create_market_v2": "4MgkDiHyn7zzneKxajX42MBXJ8CQCnRvsTk9UMgQXqKDE2VRKJCeVyC3ELqC61tauLRDeYJGt8hoJMWFNrLucwvK",
+    "buy_yes": "4CUoEYVXzicZrQcUMHKmRDD6Tmd7xJcLmCMAvTrCW6gPdCd1JL1g3haje3LfyieqXRtWZQ76RBpu8JnVVHgUWhyV",
+    "buy_no": "31PSXPrWqUU5paaRpi6tKP1BLnQEggxq7UNtxrdWp2pKVHgBAHHZcjTFZ9ti9feCYQpJ7V4BxX476nXdf6eMZ5DU",
+    "resolve_with_oracle": "2thdbxKuy9nhPkfGXyhfyxcV3gCZbQ1LhVTHw98vyWz49N3u1uAsgrtmzeps7RkVYLPfR5dCLSsk6gDf994h92hs",
+    "redeem": "5Qq3DbqmGSpPtXV9LsGHuQk1WjUBFQHp77ySd4i2qaxU8miG4DpesMiJCm4D58fxwkCPK2G7wi2tiWhg3eNoYa2E",
+    "withdraw_fees": "4kfqjd3LBiJzwuBEoiqhqsMFCzfKK8ZReZcpDMBUf76ZyqV6e7FfTMfj9RaycXgdUiyUjpZu5ub21b5oV9EufwKE"
+  },
+  "at": "2026-11-29T19:38:29.031Z",
+  "note": "Localnet run on solana-test-validator (Agave 4.4.1). The push-feed account 7UVim... was preloaded as a fixture with the real PriceUpdateV2 layout (SOL/USD feed id, price copied from the live devnet push feed on 29 Nov 2026), owned by the Pyth receiver program. Devnet run against the live Pyth push feed is pending devnet SOL for the v0.2 deploy."
+}

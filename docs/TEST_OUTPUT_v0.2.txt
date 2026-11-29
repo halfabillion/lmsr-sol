@@ -1,0 +1,69 @@
+   Compiling lmsr-sol v0.1.0 (/workspace/money/hackathons/solana-perps/lmsr-sol/program)
+    Finished `release` profile [optimized] target(s) in 22.56s
+     Running unittests src/lib.rs (target/release/build/lmsr-math/c011beea24dc1c29/out/lmsr_math-c011beea24dc1c29)
+
+running 6 tests
+test unit::ln_known_values ... ok
+test unit::exp_known_values ... ok
+test unit::flat_book_cost_is_b_ln_n ... ok
+test unit::rejects_bad_inputs ... ok
+test unit::unit_conversion_rounds_toward_maker ... ok
+test unit::dust_trades_never_pay_out ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/props.rs (target/release/build/lmsr-math/4139a2f85f3817c4/out/props-4139a2f85f3817c4)
+
+running 6 tests
+test prices_sum_to_one ... ok
+test round_trip_never_profits ... ok
+test dust_round_trip_pays_zero ... ok
+test costs_monotone ... ok
+test maker_loss_bounded_by_b_ln_n ... ok
+test trader_sequence_never_profits ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/vectors.rs (target/release/build/lmsr-math/25856158fb62cc3f/out/vectors-25856158fb62cc3f)
+
+running 1 test
+test reference_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/release/build/lmsr-sol/e00f3badbe956163/out/lmsr_sol-e00f3badbe956163)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/litesvm.rs (target/release/build/lmsr-sol/cc89bbc6c9a7a148/out/litesvm-cc89bbc6c9a7a148)
+
+running 11 tests
+test instruction_v2_roundtrip ... ok
+test compute_units_n8 ... ok
+test pyth_push_feed_market_settles_from_sponsored_account_only ... ok
+test fees_accrue_outside_reserve_and_winners_still_paid ... ok
+test full_lifecycle_create_buy_sell_resolve_redeem ... ok
+test pyth_market_config_guards_and_fallback ... ok
+test pyth_market_settles_itself_from_covering_update ... ok
+test guards_and_errors ... ok
+test round_trip_on_chain_loses_money ... ok
+test random_sequences_with_fees_stay_solvent_after_fee_withdrawal ... ok
+test random_sequences_stay_solvent_and_pay_every_winner ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+   Doc-tests lmsr_math
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests lmsr_sol
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+app/lmsr.js: all checks passed
