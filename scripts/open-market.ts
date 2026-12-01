@@ -6,7 +6,8 @@
 //
 // Env: RPC_URL, CLUSTER, PROGRAM_ID, WALLET (payer keypair path, outside the repo),
 //      EXPIRY_ISO (default 2026-12-08T20:00:00Z), STRIKE_USD (default: live price rounded to $1),
-//      B_TOKENS (default 200), MAX_DELAY (default 3600)
+//      B_TOKENS (default 200), MAX_DELAY (default 3600), N (outcomes, default 2; N>2 = manual market, no oracle),
+//      OUT (output file name in docs/, default DEMO_MARKET_<cluster>.json), SEED (0 = no seed trades)
 import { ComputeBudgetProgram, Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, createMint, getOrCreateAssociatedTokenAccount, mintTo } from "@solana/spl-token";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -61,7 +62,7 @@ async function main() {
     question: `SOL/USD at or above $${Number(strikeCents) / 100} at ${new Date(Number(expiry) * 1000).toISOString()}?`,
     push_feed: PUSH_FEED.toBase58(), strike_usd: Number(strikeCents) / 100, sol_usd_at_open: liveUsd, expiry: Number(expiry), max_delay: Number(maxDelay),
     b_tokens: Number(bTokens), fee_bps: 50, signatures: sigs, at: new Date().toISOString() };
-  const file = resolve(import.meta.dirname, "..", "docs", `DEMO_MARKET_${CLUSTER}.json`);
+  const file = resolve(import.meta.dirname, "..", "docs", process.env.OUT ?? `DEMO_MARKET_${CLUSTER}.json`);
   writeFileSync(file, JSON.stringify(out, null, 2) + "\n"); console.log(`wrote ${file}`);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

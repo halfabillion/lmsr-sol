@@ -1,0 +1,31 @@
+{
+  "market": "9vZZFnzuxj38jTrroruabDZekpTw8a33rScswSo6FeNG",
+  "push_feed": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+  "winner": 1,
+  "page_states": [
+    {
+      "state": "trading",
+      "text": "Trading until expiry; settlement opens in 43s.",
+      "at": 1796143551
+    },
+    {
+      "state": "waiting",
+      "text": "Expired. Waiting for the first Pyth push after expiry (window closes in 2m 0s).",
+      "at": 1796143594
+    },
+    {
+      "state": "ready",
+      "text": "Ready: Pyth pushed $73.4376 at 2026-12-01T16:46:54.000Z (inside the window). Anyone can settle now.",
+      "at": 1796143617
+    },
+    {
+      "state": "resolved",
+      "text": "Resolved: outcome 1 won."
+    }
+  ],
+  "settle": "cLJkEFhr4nkDL4zfq7f5WixRG4Y8yGLeABiZ1txtbR5KdyJBemRhpa6dHWw1mzDZVa6181yY55e7tjL8DFzh6Um",
+  "redeem": "2QNzrg2AmYfUXsRXYsiehe1oqj68Lk78jJ82ibrsTV2mcBw7bA21LcHFP8ocpYeqvUQv6DyJz8HHyFNyYswCEaNf",
+  "redeemed_base_units": "60000000",
+  "winning_shares_base_units": "60000000",
+  "at": "2026-12-01T16:46:59.813Z"
+}

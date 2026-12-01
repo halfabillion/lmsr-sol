@@ -15,3 +15,22 @@ const ix = L.ixCreateMarketV2({ marketId: 9, n: 2, bWad: 5n * L.WAD, feeBps: 30,
 assert.equal(ix.length, 86); assert.equal(ix[0], 5);
 assert.deepEqual(Array.from(L.ixBuy(1, 5, 7)), [1, 1, 5, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0]);
 console.log("app/lmsr.js: all checks passed");
+
+// settlement state machine (in-window 1 Dec 2026)
+const om = { ...m, oracle: 2, status: 0, expiry: 1000n, maxDelay: 60 };
+const pu = (t) => ({ publishTime: t, price: 7324n, expo: -2 });
+assert.equal(L.settleState(om, pu(990), 900).state, "trading");
+assert.equal(L.settleState(om, pu(999), 1010).state, "waiting");
+assert.equal(L.settleState(om, pu(1005), 1010).state, "ready");
+assert.equal(L.settleState(om, pu(1060), 1061).state, "ready");          // window end is inclusive
+assert.equal(L.settleState(om, pu(1061), 1062).state, "missed");         // feed moved past the window
+assert.equal(L.settleState(om, pu(999), 1061).state, "missed");          // no push inside the window
+assert.equal(L.settleState(om, pu(1100), 1060 + L.FALLBACK_SECS + 1).state, "fallback");
+assert.equal(L.settleState({ ...om, status: 1, winner: 1 }, null, 0).state, "resolved");
+assert.equal(L.settleState({ ...om, oracle: 0 }, null, 0).state, "manual");
+assert.equal(L.settleState({ ...om, oracle: 1 }, null, 2000).state, "pull");
+const pd = new Uint8Array(134); pd.fill(0xab, 41, 73);
+const pv = new DataView(pd.buffer, 41); pv.setBigInt64(32, 7324514986n, true); pv.setInt32(48, -8, true); pv.setBigInt64(52, 1796142935n, true); pv.setBigInt64(60, 1796142934n, true);
+const dp = L.decodePriceUpdate(pd); assert.equal(dp.price, 7324514986n); assert.equal(dp.expo, -8); assert.equal(dp.publishTime, 1796142935); assert.equal(dp.feedId[0], 0xab);
+assert.equal(L.fmtPrice(7324514986n, -8), "$73.2451");
+console.log("app/lmsr.js: settlement checks passed");

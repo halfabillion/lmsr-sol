@@ -55,3 +55,33 @@ export function ixCreateMarketV2({ marketId, n, bWad, feeBps = 0, oracle = 0, fe
   return cat([5], le(marketId, 8), [n], le(bWad, 16), le(feeBps, 2), [oracle], feedId, le(strike, 8), le(strikeExpo, 4), le(expiry, 8), le(maxDelay, 4), [0]);
 }
 export const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+// ---- Settlement (in-window 1 Dec 2026) ----
+export const FALLBACK_SECS = 3 * 86_400; // program: creator may resolve an oracle market by hand only after expiry + max_delay + this
+// Pyth PriceUpdateV2 body (after the 8-byte discriminator, write authority and verification level), as the program parses it.
+export function decodePriceUpdate(data) {
+  const d = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const v = new DataView(d.buffer, d.byteOffset + 41);
+  return { feedId: d.slice(41, 73), price: v.getBigInt64(32, true), conf: v.getBigUint64(40, true), expo: v.getInt32(48, true),
+    publishTime: Number(v.getBigInt64(52, true)), prevPublishTime: Number(v.getBigInt64(60, true)) };
+}
+// What can be done to settle a market right now. `push` = decoded push-feed update or null; `now` = unix seconds (chain time).
+export function settleState(m, push, now) {
+  if (m.status === 1) return { state: "resolved", text: `Resolved: outcome ${m.winner} won.` };
+  if (!m.oracle) return { state: "manual", text: "Manual market: the creator resolves it." };
+  const expiry = Number(m.expiry), end = expiry + m.maxDelay, fallback = end + FALLBACK_SECS;
+  if (now < expiry) return { state: "trading", text: `Trading until expiry; settlement opens in ${fmtDur(expiry - now)}.`, wait: expiry - now };
+  if (m.oracle === 1) return { state: "pull", text: "Pull-oracle market: settle with the verified Pyth update covering the expiry second (post it with the Pyth receiver, then call resolve_with_oracle)." };
+  if (push && push.publishTime >= expiry && push.publishTime <= end)
+    return { state: "ready", text: `Ready: Pyth pushed ${fmtPrice(push.price, push.expo)} at ${new Date(push.publishTime * 1000).toISOString()} (inside the window). Anyone can settle now.`, push };
+  if (!push || push.publishTime < expiry) {
+    if (now <= end) return { state: "waiting", text: `Expired. Waiting for the first Pyth push after expiry (window closes in ${fmtDur(end - now)}).` };
+    return { state: "missed", text: "No push landed in the window." };
+  }
+  // the feed has already moved past the window: the in-window push was overwritten
+  if (now <= fallback) return { state: "missed", text: `The settlement window was missed (the feed is past expiry + ${m.maxDelay}s). The creator may resolve by hand after ${new Date(fallback * 1000).toISOString()}.` };
+  return { state: "fallback", text: "Window missed and the fallback delay has passed: the creator can resolve by hand." };
+}
+export const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
+export const fmtPrice = (p, e) => "$" + (Number(p) * 10 ** e).toLocaleString("en-US", { maximumFractionDigits: 4 });

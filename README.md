@@ -32,6 +32,11 @@ and the first trading page were written locally on 29 Nov, also before the event
 - Devnet upgrade of the live program to v0.2 and the oracle smoke on the live Pyth feed (1 Dec).
 - A long-running self-settling demo market, a permissionless settlement keeper, and the trading
   page published on GitHub Pages pointing at it (1 Dec).
+- **Settle and redeem from the page, by anyone** (1 Dec): after expiry the page shows where the
+  market is in its settlement window (trading / waiting for Pyth / ready / missed / creator
+  fallback) and a "Settle from Pyth" button any connected devnet wallet can press; winners then
+  redeem. Checked headlessly on devnet with the page's own code (`scripts/ui-settle-check.mjs`,
+  `docs/UI_SETTLE_devnet.json`).
 
 ## What it does
 
@@ -150,6 +155,16 @@ anyone from Pyth's push feed within an hour after expiry (`scripts/open-market.t
 `scripts/settle.ts` is the permissionless keeper; details in `docs/DEMO_MARKET_devnet.json`).
 Its collateral is a devnet test mint, so the page is read-only unless you hold that test token;
 `?market=<address>` opens any other lmsr-sol market.
+
+**Settle from the page.** For price markets the Pyth panel shows the settlement state computed
+by `settleState()` in `app/lmsr.js` (the same rule the program enforces): trading until expiry,
+then waiting for the first push, then **ready** with the in-window price, or missed (creator
+fallback after 3 days). When ready, any connected devnet wallet can press **Settle from Pyth**;
+it sends `resolve_with_oracle` with Pyth's own push-feed account, so the settler cannot choose
+the price. Winners then press **Redeem winnings**. Headless check on devnet, 1 Dec 16:46 UTC:
+market [`9vZZFnzu…`](https://explorer.solana.com/address/9vZZFnzuxj38jTrroruabDZekpTw8a33rScswSo6FeNG?cluster=devnet) went
+trading → waiting → ready ($73.4376 push) → settled → redeemed 60,000,000 for 60 winning shares
+([`docs/UI_SETTLE_devnet.json`](docs/UI_SETTLE_devnet.json)).
 
 `app/index.html` is a static page (no build step) for one market:
 `app/index.html?market=<market address>[&program=<id>&q=<question>&outcomes=A|B|C]`.

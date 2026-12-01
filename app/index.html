@@ -46,6 +46,11 @@
       <div class="row"><span>Trading stops</span><span id="expiry"></span></div>
       <div class="row"><span>Settlement</span><span class="mute" style="text-align:right" id="settleRule"></span></div>
       <div class="row"><span>Feed id</span><span id="feed" class="mono"></span></div>
+      <div id="settleBox" style="margin-top:12px">
+        <div id="settleState" class="mute" style="margin-bottom:8px"></div>
+        <button id="settle" style="width:100%" disabled>Settle from Pyth</button>
+        <div class="mute" style="font-size:12px;margin-top:6px">Anyone can press this: the program only accepts Pyth's own push in the window after expiry, so the person settling cannot choose the price.</div>
+      </div>
     </div>
     <h2 style="margin-top:18px">Market</h2>
     <div id="facts"></div>

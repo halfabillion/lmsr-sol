@@ -55,6 +55,7 @@ async function load() {
       ? "Anyone can settle with the one verified Pyth update that covers the expiry second (prev_publish_time < expiry <= publish_time). Nobody can pick the price."
       : `Anyone can settle with the first Pyth push published within ${market.maxDelay}s after expiry, read from Pyth's own feed account.`;
     livePrice();
+    settlePanel();
   }
   await loadPosition();
   quote();
@@ -70,6 +71,28 @@ async function livePrice() {
     $("livePx").textContent = fmtPx(px, expo);
     $("livePx").title = `Pyth push feed ${acct.toBase58()}, published ${new Date(pub * 1000).toUTCString()}`;
   } catch { $("livePx").textContent = "unavailable"; }
+}
+
+let settleInfo = null;
+async function settlePanel() {
+  if (!market?.oracle) return;
+  let push = null;
+  try { const a = await conn.getAccountInfo(pushAccount()); if (a) push = L.decodePriceUpdate(a.data); } catch {}
+  const now = (await conn.getBlockTime(await conn.getSlot()).catch(() => null)) ?? Math.floor(Date.now() / 1000);
+  settleInfo = L.settleState(market, push, now);
+  $("settleState").textContent = settleInfo.text;
+  $("settleState").className = settleInfo.state === "ready" ? "ok" : settleInfo.state === "missed" ? "err" : "mute";
+  $("settle").disabled = settleInfo.state !== "ready" || !wallet;
+  $("settle").textContent = settleInfo.state === "ready" ? (wallet ? "Settle from Pyth now" : "Connect a wallet to settle") : "Settle from Pyth";
+  $("settleBox").style.display = market.status === 1 ? "none" : "block";
+}
+const pushAccount = () => PublicKey.findProgramAddressSync([new Uint8Array(2), market.feedId], PUSH)[0];
+
+async function settle() {
+  const keys = [{ pubkey: MARKET, isSigner: false, isWritable: true }, { pubkey: pushAccount(), isSigner: false, isWritable: false }];
+  try { await send(new TransactionInstruction({ programId: PROGRAM, keys, data: L.ixResolveWithOracle() })); log("market settled from Pyth", "ok"); }
+  catch (e) { log(String(e.message || e), "err"); }
+  await load();
 }
 
 async function loadPosition() {
@@ -152,11 +175,11 @@ $("connect").onclick = async () => {
   if (!p) { log("No Phantom wallet found. Install Phantom and switch it to devnet.", "err"); return; }
   const r = await p.connect(); wallet = new PublicKey(r.publicKey.toString());
   $("connect").textContent = wallet.toBase58().slice(0, 4) + "…" + wallet.toBase58().slice(-4);
-  log("wallet connected (make sure Phantom is on devnet)"); await loadPosition();
+  log("wallet connected (make sure Phantom is on devnet)"); await loadPosition(); settlePanel();
 };
 $("sideBuy").onclick = () => { side = "buy"; $("sideBuy").className = "on"; $("sideSell").className = "ghost"; loadPosition(); quote(); };
 $("sideSell").onclick = () => { side = "sell"; $("sideSell").className = "on"; $("sideBuy").className = "ghost"; loadPosition(); quote(); };
 ["outcome", "amount", "slip"].forEach((id) => ($(id).oninput = quote));
-$("trade").onclick = trade; $("redeem").onclick = redeem;
+$("trade").onclick = trade; $("redeem").onclick = redeem; $("settle").onclick = settle;
 load().catch((e) => { $("title").textContent = "Could not load market"; log(String(e), "err"); });
 setInterval(() => market && load().catch(() => {}), 15000);
