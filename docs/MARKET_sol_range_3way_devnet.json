@@ -1,0 +1,20 @@
+{
+  "cluster": "devnet",
+  "program_id": "7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz",
+  "market": "EkN6oZnQqxA1vUU1qXCVNnjxLrWiEgfKrapQFFaD2C6L",
+  "vault": "3iPLGyfJy1TBJgxHC1kLkjnrqd65ScCWqAcQ1HEkKJuv",
+  "mint": "8zXnPX6TRPwMtqECT4kUbcncAxhR1ZGNQUNEo5fBMsW8",
+  "question": "SOL/USD at 8 Dec 2026 20:00 UTC: below $70 / $70 to $76 / above $76 (creator resolves from Pyth)",
+  "outcomes": 3,
+  "oracle": "none (creator resolves)",
+  "b_tokens": 100,
+  "fee_bps": 50,
+  "signatures": {
+    "create_market_v2": "3KGg3rk2V7hACGqHVdpdJMeqMPszmRDfDvm4wVfdjavBq5SwusHX1RxHSVimiNtrxKEM1pNyb5G7tjBEx3pLZozJ",
+    "seed_buy_1_40": "77dRcTQrkEYeLiJ3PEnZG7DeE6Wt1APzKpYaQZCPRBTB4bHXmRLSc2X5zVu9WSTADHFQQrKUV35o1C9QkybAXzV",
+    "seed_buy_2_15": "3f8gmRYUyvHrpeosXuouHspLuj1YrQ3JfH6e2yMbJtgboCvMCKvF7GDmVcRdHZpX7eBN3nDP7WuJfosoqEorM3tA",
+    "seed_buy_0_10": "72T93sDeau1PMpRW6wh7KQNb4sh1TVFTY5XniwNYwtq6ZWGmNXuXebTo4hSHkSsUMDfnj6YTUxqtXb7FZ4d5H5S"
+  },
+  "at": "2026-12-01T16:48:17.558Z",
+  "note": "Manual market (oracle none): the creator resolves it; outcome 0 = below $70, 1 = $70-$76, 2 = above $76 by the Pyth SOL/USD price at 2026-12-08T20:00:00Z."
+}

@@ -1,5 +1,6 @@
 import { Connection, PublicKey, Transaction, TransactionInstruction, ComputeBudgetProgram, SystemProgram } from "https://esm.sh/@solana/web3.js@1.98.0";
 import * as L from "./lmsr.js";
+import { META } from "./meta.js";
 
 const qs = new URLSearchParams(location.search);
 const RPC = qs.get("rpc") || "https://api.devnet.solana.com";
@@ -8,6 +9,8 @@ const PROGRAM = new PublicKey(qs.get("program") || "7uKjZAG4m5vFd77rWD1kasKV2YwQ
 const DEMO_MARKET = "GctpN5sML22VTEKLdwnNbR8yVnZGAqAcVDR454Uwug29";
 const MARKET = new PublicKey(qs.get("market") || DEMO_MARKET);
 const LABELS = (qs.get("outcomes") || "").split("|").filter(Boolean);
+const MMETA = META[MARKET.toBase58()] || {};
+if (!LABELS.length && MMETA.outcomes) LABELS.push(...MMETA.outcomes);
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ATA = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const COLORS = ["#ff6b6b", "#2fd18b", "#8b7bff", "#ffb84d", "#4dc3ff", "#ff7ad9", "#c6e05a", "#9aa7bd"];
@@ -28,7 +31,7 @@ async function load() {
   if (!acc || !acc.owner.equals(PROGRAM)) { $("title").textContent = "Market account not found for this program on devnet"; return; }
   market = L.decodeMarket(acc.data);
   const vaultBal = await conn.getTokenAccountBalance(new PublicKey(market.vault)).catch(() => null);
-  $("title").textContent = qs.get("q") || (market.oracle ? `Price at or above ${fmtPx(market.strike, market.strikeExpo)} at expiry?` : `LMSR market #${market.marketId}`);
+  $("title").textContent = qs.get("q") || MMETA.q || (market.oracle ? `Price at or above ${fmtPx(market.strike, market.strikeExpo)} at expiry?` : `LMSR market #${market.marketId}`);
   $("subtitle").textContent = market.status === 1 ? `Resolved: ${label(market.winner)} won` : "Open for trading";
   const p = L.prices(market);
   $("outcomes").innerHTML = p.map((x, i) => `

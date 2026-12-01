@@ -1,0 +1,23 @@
+{
+  "cluster": "devnet",
+  "program_id": "7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz",
+  "market": "9kvnt7mfqwRyXdNQF9F1cUqz7MYGZvhGRpsuVqn5r75",
+  "vault": "8cBpdpdnDfS1KsDqCubNpQfZZjzPnHuUnAtuYaqDtYd8",
+  "mint": "A1nqowSuj4RioNGX1AYaDJQ8Hv6m5UAXDmECT1oBkTva",
+  "question": "SOL/USD at or above $75 at 2026-12-04T20:00:00.000Z?",
+  "outcomes": 2,
+  "oracle": "pyth-push",
+  "push_feed": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+  "strike_usd": 75,
+  "sol_usd_at_open": 73.44429977,
+  "expiry": 1796414400,
+  "max_delay": 3600,
+  "b_tokens": 100,
+  "fee_bps": 50,
+  "signatures": {
+    "create_market_v2": "4SFruVvP6p3o635YAxToK4jZeuzQQasjd3mgz46B7pxqHek3J5qDwRc8QnHer5PurZMKWZRELSz6vqxFzvjEEyKv",
+    "seed_buy_1_20": "3BQhUaxmL3HpcXzuHUG2RWzwuvgyAibJdmMmv1maGDyLbLyiuFHis7cpvMyUiyWxLeKkK2zg99d91ACX3LciDvVn",
+    "seed_buy_0_45": "3bHDh8yHfCf6AkeJiaRhivVipyW3qEkXJ4dig4bE3Ntw2HtcL9n21JXeFFvyyj6U9bLpwx6wfibxwf6dEkPZYiie"
+  },
+  "at": "2026-12-01T16:48:03.109Z"
+}

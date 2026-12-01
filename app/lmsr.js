@@ -85,3 +85,20 @@ export function settleState(m, push, now) {
 export const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
 export const fmtPrice = (p, e) => "$" + (Number(p) * 10 ** e).toLocaleString("en-US", { maximumFractionDigits: 4 });
+
+// ---- Market list helpers (in-window 1 Dec 2026) ----
+export const MARKET_TAG_B58 = "2"; // base58 of the 1-byte market tag (0x01) at offset 0, for getProgramAccounts memcmp
+export function marketSummary(m, now, meta = {}) {
+  const pr = prices(m);
+  const oracleQ = m.oracle ? `SOL/USD at or above ${fmtPrice(m.strike, m.strikeExpo)} at ${new Date(Number(m.expiry) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC?` : null;
+  const question = meta.q || oracleQ || `LMSR market #${m.marketId} (${m.n} outcomes)`;
+  const labels = meta.outcomes || (m.oracle ? ["No", "Yes"] : pr.map((_, i) => `Outcome ${i}`));
+  let status, statusText;
+  if (m.status === 1) { status = "resolved"; statusText = `Resolved: ${labels[m.winner] ?? m.winner}`; }
+  else if (m.oracle && now >= Number(m.expiry)) { status = "settling"; statusText = "Expired: awaiting settlement"; }
+  else if (m.oracle) { status = "open"; statusText = `Open · closes in ${fmtDur(Number(m.expiry) - now)}`; }
+  else { status = "open"; statusText = "Open · creator resolves"; }
+  const sortKey = status === "open" ? (m.oracle ? Number(m.expiry) : 9e12) : status === "settling" ? -1 : 1e13;
+  return { question, labels, prices: pr, status, statusText, sortKey,
+    b: Number(m.bWad) / 1e18, feePct: m.feeBps / 100, kind: m.oracle === 2 ? "Pyth push" : m.oracle === 1 ? "Pyth pull" : "Manual" };
+}

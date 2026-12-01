@@ -14,6 +14,7 @@ test-ledger/
 .env
 !docs/SMOKE_*.json
 !docs/DEMO_MARKET_*.json
+!docs/MARKET_*.json
 !docs/UI_SETTLE*.json
 __pycache__/
 submit/SUBMISSION_DRAFT.md

@@ -34,3 +34,13 @@ const pv = new DataView(pd.buffer, 41); pv.setBigInt64(32, 7324514986n, true); p
 const dp = L.decodePriceUpdate(pd); assert.equal(dp.price, 7324514986n); assert.equal(dp.expo, -8); assert.equal(dp.publishTime, 1796142935); assert.equal(dp.feedId[0], 0xab);
 assert.equal(L.fmtPrice(7324514986n, -8), "$73.2451");
 console.log("app/lmsr.js: settlement checks passed");
+
+// market list summaries (in-window 1 Dec 2026)
+const sOpen = L.marketSummary({ ...om, strike: 7300n, strikeExpo: -2, feeBps: 50 }, 900);
+assert.equal(sOpen.status, "open"); assert.match(sOpen.question, /^SOL\/USD at or above \$73 at /); assert.deepEqual(sOpen.labels, ["No", "Yes"]);
+assert.equal(L.marketSummary(om, 1001).status, "settling");
+assert.equal(L.marketSummary({ ...om, status: 1, winner: 1 }, 0).statusText, "Resolved: Yes");
+const s3 = L.marketSummary({ ...m, n: 3, oracle: 0, q: [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n] }, 0, { q: "Q?", outcomes: ["a", "b", "c"] });
+assert.equal(s3.question, "Q?"); assert.equal(s3.kind, "Manual"); assert.equal(s3.prices.length, 3); assert.ok(Math.abs(s3.prices[0] - 1 / 3) < 1e-12);
+assert.ok(sOpen.sortKey < s3.sortKey);
+console.log("app/lmsr.js: market list checks passed");

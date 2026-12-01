@@ -50,17 +50,23 @@ async function main() {
   const market = pda([Buffer.from("market"), payer.publicKey.toBuffer(), le(marketId, 8)]);
   const vault = pda([Buffer.from("vault"), market.toBuffer()]);
   const position = pda([Buffer.from("position"), market.toBuffer(), payer.publicKey.toBuffer()]);
-  await send("create_market_v2", new TransactionInstruction({ programId: PROGRAM_ID,
-    data: Buffer.concat([Buffer.from([5]), le(marketId, 8), Buffer.from([2]), le(bTokens * WAD, 16), le(50n, 2), Buffer.from([2]), FEED,
-      le(strikeCents, 8), le(-2n, 4), le(expiry, 8), le(maxDelay, 4), Buffer.from([0])]),
+  const n = Number(process.env.N ?? 2), manual = n > 2;
+  const data = manual
+    ? Buffer.concat([Buffer.from([5]), le(marketId, 8), Buffer.from([n]), le(bTokens * WAD, 16), le(50n, 2), Buffer.from([0]), Buffer.alloc(32),
+        le(0n, 8), le(0n, 4), le(0n, 8), le(0n, 4), Buffer.from([0])])
+    : Buffer.concat([Buffer.from([5]), le(marketId, 8), Buffer.from([2]), le(bTokens * WAD, 16), le(50n, 2), Buffer.from([2]), FEED,
+        le(strikeCents, 8), le(-2n, 4), le(expiry, 8), le(maxDelay, 4), Buffer.from([0])]);
+  await send("create_market_v2", new TransactionInstruction({ programId: PROGRAM_ID, data,
     keys: [k(payer.publicKey, true), k(market), k(vault), k(mint, false, false), k(ata.address), k(TOKEN_PROGRAM_ID, false, false), k(SystemProgram.programId, false, false)] }));
   const trade = (sys: boolean) => [k(payer.publicKey, true), k(market), k(position), k(vault), k(ata.address), k(TOKEN_PROGRAM_ID, false, false), ...(sys ? [k(SystemProgram.programId, false, false)] : [])];
   const buy = (o: number, sh: bigint) => new TransactionInstruction({ programId: PROGRAM_ID, keys: trade(true), data: Buffer.concat([Buffer.from([1, o]), le(sh * UNIT, 8), le(10_000n * UNIT, 8)]) });
-  await send("seed_buy_yes_60", buy(1, 60n));
-  await send("seed_buy_no_25", buy(0, 25n));
+  // SEED="o:shares,o:shares" (default "1:60,0:25"); SEED=0 for none
+  const seed = (process.env.SEED ?? "1:60,0:25");
+  if (seed !== "0") for (const t of seed.split(",")) { const [o, sh] = t.split(":").map(Number); await send(`seed_buy_${o}_${sh}`, buy(o, BigInt(sh))); }
   const out = { cluster: CLUSTER, program_id: PROGRAM_ID.toBase58(), market: market.toBase58(), vault: vault.toBase58(), mint: mint.toBase58(),
-    question: `SOL/USD at or above $${Number(strikeCents) / 100} at ${new Date(Number(expiry) * 1000).toISOString()}?`,
-    push_feed: PUSH_FEED.toBase58(), strike_usd: Number(strikeCents) / 100, sol_usd_at_open: liveUsd, expiry: Number(expiry), max_delay: Number(maxDelay),
+    question: process.env.Q ?? (manual ? `Manual ${n}-outcome market` : `SOL/USD at or above $${Number(strikeCents) / 100} at ${new Date(Number(expiry) * 1000).toISOString()}?`),
+    outcomes: n, oracle: manual ? "none (creator resolves)" : "pyth-push",
+    ...(manual ? {} : { push_feed: PUSH_FEED.toBase58(), strike_usd: Number(strikeCents) / 100, sol_usd_at_open: liveUsd, expiry: Number(expiry), max_delay: Number(maxDelay) }),
     b_tokens: Number(bTokens), fee_bps: 50, signatures: sigs, at: new Date().toISOString() };
   const file = resolve(import.meta.dirname, "..", "docs", process.env.OUT ?? `DEMO_MARKET_${CLUSTER}.json`);
   writeFileSync(file, JSON.stringify(out, null, 2) + "\n"); console.log(`wrote ${file}`);

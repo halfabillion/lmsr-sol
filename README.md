@@ -37,6 +37,10 @@ and the first trading page were written locally on 29 Nov, also before the event
   fallback) and a "Settle from Pyth" button any connected devnet wallet can press; winners then
   redeem. Checked headlessly on devnet with the page's own code (`scripts/ui-settle-check.mjs`,
   `docs/UI_SETTLE_devnet.json`).
+- **Markets home page** (1 Dec): https://halfabillion.github.io/lmsr-sol/app/markets.html lists
+  every lmsr-sol market on devnet (read live with `getProgramAccounts`) as cards with live LMSR
+  prices, status, countdown, kind, liquidity and fee, with filters; three more devnet markets
+  were opened for it (SOL ≥ $75 on 4 Dec, SOL ≥ $70 on 7 Dec, and a 3-outcome SOL price-range market).
 
 ## What it does
 
@@ -155,6 +159,20 @@ anyone from Pyth's push feed within an hour after expiry (`scripts/open-market.t
 `scripts/settle.ts` is the permissionless keeper; details in `docs/DEMO_MARKET_devnet.json`).
 Its collateral is a devnet test mint, so the page is read-only unless you hold that test token;
 `?market=<address>` opens any other lmsr-sol market.
+
+**All markets: https://halfabillion.github.io/lmsr-sol/app/markets.html** — every lmsr-sol
+market on devnet, newest deadlines first, with filters (open / awaiting settlement / resolved /
+price markets). Demo markets opened on 1 Dec with `scripts/open-market.ts`:
+
+| Market | Question | Details |
+|---|---|---|
+| [`GctpN5sM…`](https://explorer.solana.com/address/GctpN5sML22VTEKLdwnNbR8yVnZGAqAcVDR454Uwug29?cluster=devnet) | SOL/USD ≥ $73 at 8 Dec 20:00 UTC? | Pyth push, b 200, fee 0.5% (`docs/DEMO_MARKET_devnet.json`) |
+| [`9kvnt7mf…`](https://explorer.solana.com/address/9kvnt7mfqwRyXdNQF9F1cUqz7MYGZvhGRpsuVqn5r75?cluster=devnet) | SOL/USD ≥ $75 at 4 Dec 20:00 UTC? | Pyth push, b 100 (`docs/MARKET_sol75_4dec_devnet.json`) |
+| [`EeG4LVgp…`](https://explorer.solana.com/address/EeG4LVgpRWTEwMwHirVBqUavLFtmuU9yTtcC8U3Ktw6u?cluster=devnet) | SOL/USD ≥ $70 at 7 Dec 20:00 UTC? | Pyth push, b 150 (`docs/MARKET_sol70_7dec_devnet.json`) |
+| [`EkN6oZnQ…`](https://explorer.solana.com/address/EkN6oZnQqxA1vUU1qXCVNnjxLrWiEgfKrapQFFaD2C6L?cluster=devnet) | SOL/USD at 8 Dec 20:00 UTC: < $70 / $70–76 / > $76 | 3 outcomes, manual (creator resolves), b 100 (`docs/MARKET_sol_range_3way_devnet.json`) |
+
+Outcome labels that are not on chain live in `app/meta.js`. `node scripts/ui-markets-check.mjs`
+runs the page's list logic headlessly.
 
 **Settle from the page.** For price markets the Pyth panel shows the settlement state computed
 by `settleState()` in `app/lmsr.js` (the same rule the program enforces): trading until expiry,

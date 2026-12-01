@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lmsr-sol · markets (devnet)</title>
+<style>
+  :root { --bg:#0b0d12; --card:#141822; --line:#232a38; --text:#e7ebf3; --mute:#8b95a8; --yes:#2fd18b; --no:#ff6b6b; --acc:#8b7bff; }
+  * { box-sizing:border-box } body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text) }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--line) }
+  header b { font-size:17px } .pill { font-size:12px; padding:2px 8px; border-radius:99px; background:#2a2140; color:#c9bfff; margin-left:8px }
+  main { max-width:1080px; margin:0 auto; padding:24px }
+  .filters { display:flex; gap:8px; margin:6px 0 18px; flex-wrap:wrap } .filters button { background:transparent; border:1px solid var(--line); color:var(--text); border-radius:99px; padding:6px 12px; cursor:pointer } .filters .on { border-color:var(--acc); background:#1c1830 }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:16px }
+  a.card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; transition:border-color .15s } a.card:hover { border-color:var(--acc) }
+  .q { font-weight:600; font-size:15.5px; min-height:44px } .meta { color:var(--mute); font-size:12.5px; display:flex; justify-content:space-between; margin-top:10px }
+  .o { margin-top:8px } .o .row { display:flex; justify-content:space-between; font-size:13.5px } .bar { height:8px; border-radius:6px; background:#1d2331; overflow:hidden; margin-top:4px } .bar i { display:block; height:100% }
+  .st { font-size:12px; padding:2px 8px; border-radius:99px } .st.open { background:#12301f; color:var(--yes) } .st.settling { background:#3a2a10; color:#ffb84d } .st.resolved { background:#262b38; color:var(--mute) }
+  .mute { color:var(--mute) } footer { text-align:center; color:var(--mute); font-size:12.5px; padding:20px } a { color:#b7adff }
+</style>
+</head>
+<body>
+<header><div><b>lmsr-sol</b><span class="pill">DEVNET ONLY · test tokens</span></div><div class="mute" id="summary">Loading…</div></header>
+<main>
+  <h1 style="font-size:22px;margin:0 0 4px">Prediction markets</h1>
+  <div class="mute">Every lmsr-sol market on Solana devnet, read live from the program. Prices are LMSR probabilities.</div>
+  <div class="filters"><button data-f="all" class="on">All</button><button data-f="open">Open</button><button data-f="settling">Awaiting settlement</button><button data-f="resolved">Resolved</button><button data-f="price">Price markets</button></div>
+  <div class="grid" id="grid"></div>
+</main>
+<footer>Open-source LMSR market maker on Solana · <a href="./">demo market</a> · <a href="https://github.com/halfabillion/lmsr-sol">source</a></footer>
+<script type="module" src="./markets.js"></script>
+</body>
+</html>
