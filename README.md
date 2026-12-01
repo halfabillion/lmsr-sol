@@ -41,6 +41,12 @@ and the first trading page were written locally on 29 Nov, also before the event
   every lmsr-sol market on devnet (read live with `getProgramAccounts`) as cards with live LMSR
   prices, status, countdown, kind, liquidity and fee, with filters; three more devnet markets
   were opened for it (SOL ≥ $75 on 4 Dec, SOL ≥ $70 on 7 Dec, and a 3-outcome SOL price-range market).
+- **Trade history, price chart, position PnL and market-maker view** (1 Dec): each market page
+  rebuilds its trade tape and probability chart from the program's own logs (no indexer), shows a
+  connected wallet's paid / received / mark-to-market value / PnL and payout per outcome, and a
+  creator view (subsidy, worst-case loss b·ln n, fees earned, vault vs. largest payout, creator
+  net if each outcome wins). Checked headlessly against devnet: replayed shares equal the on-chain
+  q vector and position accounts exactly (`scripts/ui-history-check.mjs`).
 
 ## What it does
 
@@ -173,6 +179,14 @@ price markets). Demo markets opened on 1 Dec with `scripts/open-market.ts`:
 
 Outcome labels that are not on chain live in `app/meta.js`. `node scripts/ui-markets-check.mjs`
 runs the page's list logic headlessly.
+
+**History, PnL and maker view.** `app/history.js` parses the program's log lines
+(`lmsr: buy (outcome, shares, cost, fee)` + `sol_log_64` values, and sell / resolve / redeem /
+fee events) from the market's recent transactions, replays them through the LMSR curve for the
+price chart, and computes per-wallet PnL and the creator's position. It fetches one transaction
+at a time with backoff because the public devnet RPC rate-limits, and caches between refreshes.
+`node scripts/ui-history-check.mjs` asserts that the replayed share vector equals the on-chain
+`q` and every position account, and that the vault covers the largest possible payout.
 
 **Settle from the page.** For price markets the Pyth panel shows the settlement state computed
 by `settleState()` in `app/lmsr.js` (the same rule the program enforces): trading until expiry,

@@ -44,3 +44,21 @@ const s3 = L.marketSummary({ ...m, n: 3, oracle: 0, q: [0n, 0n, 0n, 0n, 0n, 0n, 
 assert.equal(s3.question, "Q?"); assert.equal(s3.kind, "Manual"); assert.equal(s3.prices.length, 3); assert.ok(Math.abs(s3.prices[0] - 1 / 3) < 1e-12);
 assert.ok(sOpen.sortKey < s3.sortKey);
 console.log("app/lmsr.js: market list checks passed");
+
+// history / PnL / maker view (in-window 1 Dec 2026), using the real devnet log lines of the 1 Dec oracle smoke
+import * as H from "./history.js";
+const logs = ["Program log: lmsr: buy (outcome, shares, cost, fee)", "Program log: 0x1, 0x1c9c380, 0x106b60f, 0x15046, 0x0",
+  "Program log: lmsr: oracle resolved (winner, price, expo, publish_time)", "Program log: 0x1, 0x1b4933aaa, 0xfffffffffffffff8, 0x6b0ef757, 0x0"];
+const evs = H.parseLogs(logs);
+assert.equal(evs.length, 2); assert.equal(evs[0].type, "buy"); assert.equal(evs[0].shares, 30000000n); assert.equal(evs[0].amount, 17217039n); assert.equal(evs[0].fee, 86086n);
+assert.equal(evs[1].type, "oracle_resolve"); assert.equal(evs[1].expo, -8); assert.equal(evs[1].price, 7324514986n); assert.equal(evs[1].publishTime, 1796142935);
+const ev2 = H.eventsFromTxs([{ signature: "b", blockTime: 2, signer: "W", logs: ["Program log: lmsr: sell (outcome, shares, payout, fee)", "Program log: 0x1, 0xf4240, 0x7a120, 0x0, 0x0"] },
+  { signature: "a", blockTime: 1, signer: "W", logs: ["Program log: lmsr: buy (outcome, shares, cost, fee)", "Program log: 0x1, 0x1e8480, 0xf4240, 0x0, 0x0"] }]);
+assert.deepEqual(ev2.map((e) => e.type), ["buy", "sell"]);
+const rp = H.replay(ev2, 2, 10, 6); assert.deepEqual(rp.q, [0, 1]); assert.equal(rp.points.length, 3);
+const pnl = H.positionPnl(ev2, "W", 2, 6, [0.4, 0.6]); assert.equal(pnl.paid, 1); assert.equal(pnl.received, 0.5); assert.ok(Math.abs(pnl.value - 0.6) < 1e-12); assert.ok(Math.abs(pnl.pnl - 0.1) < 1e-12);
+const mv = H.makerView({ vault: 10_000_000n, subsidy: 7_000_000n, feesAccrued: 0n, decimals: 6, q: [0, 3], b: 10, n: 2 });
+assert.equal(mv.liability, 3); assert.equal(mv.surplus, 7); assert.deepEqual(mv.pnlIf, [3, 0]);
+assert.equal(H.makerView({ vault: 1_000_000n, subsidy: 7_000_000n, feesAccrued: 0n, decimals: 6, q: [0, 3], b: 10, n: 2, status: 1, winner: 1, redeemed: 3 }).liability, 0);
+assert.match(H.chartSvg(rp.points, ["#f00", "#0f0"]), /<polyline/);
+console.log("app/history.js: checks passed");

@@ -1,6 +1,7 @@
 import { Connection, PublicKey, Transaction, TransactionInstruction, ComputeBudgetProgram, SystemProgram } from "https://esm.sh/@solana/web3.js@1.98.0";
 import * as L from "./lmsr.js";
 import { META } from "./meta.js";
+import * as H from "./history.js";
 
 const qs = new URLSearchParams(location.search);
 const RPC = qs.get("rpc") || "https://api.devnet.solana.com";
@@ -31,7 +32,7 @@ async function load() {
   if (!acc || !acc.owner.equals(PROGRAM)) { $("title").textContent = "Market account not found for this program on devnet"; return; }
   market = L.decodeMarket(acc.data);
   const vaultBal = await conn.getTokenAccountBalance(new PublicKey(market.vault)).catch(() => null);
-  $("title").textContent = qs.get("q") || MMETA.q || (market.oracle ? `Price at or above ${fmtPx(market.strike, market.strikeExpo)} at expiry?` : `LMSR market #${market.marketId}`);
+  $("title").textContent = qs.get("q") || L.marketSummary(market, Math.floor(Date.now() / 1000), MMETA).question;
   $("subtitle").textContent = market.status === 1 ? `Resolved: ${label(market.winner)} won` : "Open for trading";
   const p = L.prices(market);
   $("outcomes").innerHTML = p.map((x, i) => `
@@ -62,6 +63,55 @@ async function load() {
   }
   await loadPosition();
   quote();
+  if (!histLoading && Date.now() - histAt > 45000) loadHistory();
+}
+
+// ---- Trade history, price chart, PnL, maker view (in-window 1 Dec 2026) ----
+const txCache = new Map(); let events = [], histAt = 0, histLoading = false, rep = null;
+const short = (a) => a ? a.slice(0, 4) + "…" + a.slice(-4) : "";
+async function loadHistory() {
+  histLoading = true;
+  try {
+    events = H.eventsFromTxs(await H.fetchTxs(conn, MARKET, 100, txCache)); histAt = Date.now();
+    const dec = market.decimals, b = Number(market.bWad) / 1e18;
+    rep = H.replay(events, market.n, b, dec);
+    const colors = market.oracle ? ["#ff6b6b", "#2fd18b"] : COLORS;
+    $("chart").innerHTML = H.chartSvg(rep.points, colors);
+    $("legend").innerHTML = Array.from({ length: market.n }, (_, i) => `<span style="color:${colors[i]}">■</span> ${label(i)}`).join(" &nbsp; ");
+    const ex = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+    const trades = events.filter((e) => e.type !== "create").slice(-20).reverse();
+    $("tape").innerHTML = trades.length ? trades.map((e) => {
+      const t = e.time ? new Date(e.time * 1000).toISOString().slice(5, 16).replace("T", " ") : "";
+      const what = e.type === "buy" || e.type === "sell"
+        ? `<b class="${e.type === "buy" ? "ok" : "err"}">${e.type}</b> ${units(e.shares, dec)} ${label(e.outcome)} for ${units(e.type === "buy" ? e.amount + e.fee : e.amount - e.fee, dec).toFixed(4)} (fee ${units(e.fee, dec).toFixed(4)})`
+        : e.type === "oracle_resolve" ? `<b>settled from Pyth</b> at ${L.fmtPrice(e.price, e.expo)}: ${label(e.winner)}`
+        : e.type === "resolve" ? `<b>resolved</b>: ${label(e.winner)}` : e.type === "redeem" ? `redeemed ${units(e.amount, dec)}` : `fees withdrawn ${units(e.amount, dec)}`;
+      return `<div class="row"><span>${t} UTC · ${what}</span><a class="mono" href="${ex(e.signature)}" target="_blank">${short(e.trader)}</a></div>`;
+    }).join("") : "No trades yet.";
+    const vb = await conn.getTokenAccountBalance(new PublicKey(market.vault)).catch(() => null);
+    if (vb) {
+      const mv = H.makerView({ vault: BigInt(vb.value.amount), subsidy: market.subsidy, feesAccrued: market.feesAccrued, decimals: dec, q: rep.q, b, n: market.n, status: market.status, winner: market.winner, redeemed: rep.redeemed });
+      const r = (k, v) => `<div class="row"><span class="mute">${k}</span><span style="text-align:right">${v}</span></div>`;
+      $("maker").innerHTML = r("Subsidy locked by the creator", `${mv.subsidy.toFixed(4)} tokens`) + r("Worst-case maker loss (b·ln n)", `${mv.maxLoss.toFixed(4)} tokens`)
+        + r("Fees earned (not yet withdrawn)", `${mv.fees.toFixed(4)} tokens`) + r("Vault balance", `${mv.vault.toFixed(4)} tokens`)
+        + r(mv.resolved ? "Still owed to unredeemed winners" : "Largest possible payout", `${mv.liability.toFixed(4)} tokens`)
+        + r("Vault surplus over that payout", `<span class="${mv.surplus >= 0 ? "ok" : "err"}">${mv.surplus.toFixed(4)} tokens</span>`)
+        + (mv.resolved ? r(`Creator net (${label(market.winner)} won)`, `${mv.pnlIf[market.winner].toFixed(4)} tokens`)
+          : mv.pnlIf.map((x, i) => r(`Creator net if ${label(i)} wins`, `<span class="${x >= 0 ? "ok" : "err"}">${x >= 0 ? "+" : ""}${x.toFixed(4)}</span>`)).join(""));
+    }
+    renderPnl();
+  } catch (e) { $("chart").textContent = "Could not load history: " + (e.message || e); }
+  finally { histLoading = false; }
+}
+function renderPnl() {
+  if (!wallet || !rep || !market) return;
+  const p = H.positionPnl(events, wallet.toBase58(), market.n, market.decimals, L.prices(market), market.status, market.winner);
+  if (!p.trades) return;
+  const r = (k, v) => `<div class="row"><span class="mute">${k}</span><span>${v}</span></div>`;
+  $("pnl").innerHTML = r("Trades", p.trades) + r("Paid (incl. fees)", p.paid.toFixed(4)) + r("Received", p.received.toFixed(4))
+    + r(market.status === 1 ? "Still redeemable" : "Value at current prices", p.value.toFixed(4))
+    + r("PnL", `<b class="${p.pnl >= 0 ? "ok" : "err"}">${p.pnl >= 0 ? "+" : ""}${p.pnl.toFixed(4)}</b>`)
+    + (market.status === 1 ? "" : p.payoutIf.map((s, i) => r(`Pays if ${label(i)} wins`, s.toFixed(4))).join(""));
 }
 
 const PUSH = new PublicKey("pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT");
@@ -106,6 +156,7 @@ async function loadPosition() {
   $("position").innerHTML = position
     ? position.shares.slice(0, market.n).map((s, i) => `<div class="row"><span>${label(i)}</span><span>${units(s, dec)} shares</span></div>`).join("")
     : "No shares yet.";
+  renderPnl();
   const canRedeem = market.status === 1 && position && position.shares[market.winner] > 0n;
   $("redeem").style.display = canRedeem ? "block" : "none";
   $("trade").disabled = market.status !== 0;
@@ -156,7 +207,7 @@ async function trade() {
     data = L.ixSell(q.o, shares, BigInt(Math.max(0, Math.floor(q.total * (1 - q.slip) * 10 ** dec))));
   }
   try { await send(new TransactionInstruction({ programId: PROGRAM, keys, data })); } catch (e) { log(String(e.message || e), "err"); }
-  await load();
+  histAt = 0; await load();
 }
 
 async function redeem() {
