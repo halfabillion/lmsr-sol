@@ -144,6 +144,26 @@ instruction encoder against the program's layout.
 
 ## Devnet
 
+**v0.2 upgrade on devnet: 1 Dec 2026 (during the hackathon).** Same program id, upgraded in place.
+
+| | |
+|---|---|
+| Extend program data by 14,736 bytes (room for the larger build) | [`2Pxmj9wMq77jFG7a…`](https://explorer.solana.com/tx/2Pxmj9wMq77jFG7aoScdwYGKL1BFVmirYNkFzuxr4LxjpQf2TXM4Wt4rDhZwCJXxuZJeFJwRcNyxwPUBFX9Q3ReA?cluster=devnet) |
+| Upgrade to v0.2 (97,008-byte build, slot 528,366,750) | [`4NPQ5KrvWetRLTZ1…`](https://explorer.solana.com/tx/4NPQ5KrvWetRLTZ1eF66LQDCiHeAyLD8PMzAdDqh1YH2K2gi1HuiriZ9xgRJShYdP7BpyW2dAcqZYWzMgcQZrgKo?cluster=devnet) |
+| Oracle smoke on the live Pyth SOL/USD push feed | [`docs/SMOKE_ORACLE_devnet.json`](docs/SMOKE_ORACLE_devnet.json) |
+
+Oracle smoke (`scripts/oracle-smoke.ts`, 1 Dec 16:35 UTC): a 0.5%-fee market "SOL/USD ≥ $73.15
+at expiry" read Pyth's sponsored push-feed account `7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE`,
+took a YES and a NO buy, and after expiry was settled by a permissionless `resolve_with_oracle`
+from the first push inside the window ($73.245 → YES). Redeem paid 30,000,000 base units for
+30 winning shares and the creator withdrew 126,249 base units of fees.
+- create_market_v2: [`NEC2uSmuoBeN1r5g…`](https://explorer.solana.com/tx/NEC2uSmuoBeN1r5g7vdoefiiWGWSLAj8Dagky3M4qYnB2DZHg2dka513z8n1hQj9YfSXJoUEsTENLRY2RYDdTrB?cluster=devnet)
+- resolve_with_oracle: [`5fmEZpux3iAPDbtN…`](https://explorer.solana.com/tx/5fmEZpux3iAPDbtNcsNREDdSJLvG25VYTfgLQVuNHpnGerVM81nzHjYThP5tReWZkoV4snDQEYznUM2z4pGzs38k?cluster=devnet)
+- redeem: [`35JPemHZN8zSoerc…`](https://explorer.solana.com/tx/35JPemHZN8zSoercAG3jS3dQH3TFye3ZZs1TRmgwBGAKzyCKtNDDkHjRdaWSGEgzQRtafNM7gSqazkvJCiuLTN3U?cluster=devnet)
+- withdraw_fees: [`FgQRiHbjhvRMw7kt…`](https://explorer.solana.com/tx/FgQRiHbjhvRMw7kt6yQ76WNVGypPm6XaPG6VNjb4vRusXV8YsNUuEismuNLRxouJYFFCPMhCBptozL7Uq6rvscQ?cluster=devnet)
+
+### v0.1 (20 Nov 2026)
+
 **Deployed to Solana devnet on 20 Nov 2026.**
 
 | | |

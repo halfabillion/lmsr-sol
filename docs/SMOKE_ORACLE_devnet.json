@@ -1,0 +1,27 @@
+{
+  "cluster": "devnet",
+  "program_id": "7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz",
+  "market": "GpLtdEUPb3smZvK67uXXcrtzEeTPXprqsC5AUDWHCBLX",
+  "mint": "8WuBnqBHuCR2BdiGnwoaF4ks637fiNVwkrWgV4uJxdsw",
+  "push_feed": "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE",
+  "strike_usd": 73.15,
+  "expiry": 1796142919,
+  "max_delay": 120,
+  "fee_bps": 50,
+  "settlement": {
+    "price_usd": 73.24514986,
+    "publish_time": 1796142935,
+    "winner": "YES"
+  },
+  "redeemed_base_units": "30000000",
+  "fees_withdrawn_base_units": "126249",
+  "signatures": {
+    "create_market_v2": "NEC2uSmuoBeN1r5g7vdoefiiWGWSLAj8Dagky3M4qYnB2DZHg2dka513z8n1hQj9YfSXJoUEsTENLRY2RYDdTrB",
+    "buy_yes": "4FPVtnqikf331Wc8eaVHd158cceAGBdvJWh1KRoqjjxFaG5JGMTeqCJha5ZSHfE6LhCriMiatCa7va53md2HP24Y",
+    "buy_no": "367PM4SQXptkrk8RVd41kvBuMzgyDY4h72mkiyQv2GNMJ5JQrX9BHRLjKEjEgeMpy23KGdHF9XYejt41ygUpPNvQ",
+    "resolve_with_oracle": "5fmEZpux3iAPDbtNcsNREDdSJLvG25VYTfgLQVuNHpnGerVM81nzHjYThP5tReWZkoV4snDQEYznUM2z4pGzs38k",
+    "redeem": "35JPemHZN8zSoercAG3jS3dQH3TFye3ZZs1TRmgwBGAKzyCKtNDDkHjRdaWSGEgzQRtafNM7gSqazkvJCiuLTN3U",
+    "withdraw_fees": "FgQRiHbjhvRMw7kt6yQ76WNVGypPm6XaPG6VNjb4vRusXV8YsNUuEismuNLRxouJYFFCPMhCBptozL7Uq6rvscQ"
+  },
+  "at": "2026-12-01T16:35:42.365Z"
+}

@@ -148,3 +148,10 @@ signatures, not devnet.
   public RPC faucet), Pine Stake (GitHub sign-in + Turnstile), Blueshift
   (wallet connect, NFT holders), QuickNode/Alchemy (mainnet balance and bot
   check), Jumpbit (no login, but 0.1 SOL per day, too little for a deploy).
+
+## v0.2 upgrade, 1 Dec 2026 (during the hackathon)
+- Build: 97,008 bytes (sha256 1b5bb0bf…52b6), same program id `7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz`, upgrade authority HKJh…Wdgd (devnet test wallet).
+- `solana program extend … 14736` → tx 2Pxmj9wMq77jFG7aoScdwYGKL1BFVmirYNkFzuxr4LxjpQf2TXM4Wt4rDhZwCJXxuZJeFJwRcNyxwPUBFX9Q3ReA (16:34:10 UTC).
+- `solana program deploy` (upgrade via resumable buffer) → tx 4NPQ5KrvWetRLTZ1eF66LQDCiHeAyLD8PMzAdDqh1YH2K2gi1HuiriZ9xgRJShYdP7BpyW2dAcqZYWzMgcQZrgKo (16:34:21 UTC, slot 528,366,750).
+- No faucet needed: payer had 4.56 devnet SOL before, 4.74 after (the CLI returned surplus program-data rent).
+- Oracle smoke on the live Pyth push feed: docs/SMOKE_ORACLE_devnet.json.
