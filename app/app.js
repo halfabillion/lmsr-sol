@@ -4,7 +4,9 @@ import * as L from "./lmsr.js";
 const qs = new URLSearchParams(location.search);
 const RPC = qs.get("rpc") || "https://api.devnet.solana.com";
 const PROGRAM = new PublicKey(qs.get("program") || "7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz");
-const MARKET = qs.get("market") ? new PublicKey(qs.get("market")) : null;
+// Default: the long-running devnet demo market opened in-window on 1 Dec 2026 (docs/DEMO_MARKET_devnet.json).
+const DEMO_MARKET = "GctpN5sML22VTEKLdwnNbR8yVnZGAqAcVDR454Uwug29";
+const MARKET = new PublicKey(qs.get("market") || DEMO_MARKET);
 const LABELS = (qs.get("outcomes") || "").split("|").filter(Boolean);
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const ATA = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");

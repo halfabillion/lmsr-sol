@@ -23,6 +23,16 @@ It walks through the live devnet program
 [`7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz`](https://explorer.solana.com/address/7uKjZAG4m5vFd77rWD1kasKV2YwQrzSaHeeFM6a7NWsz?cluster=devnet):
 create_market, buy, sell, the 1-base-unit round-trip proof, resolve and redeem, all on Solana Explorer.
 
+## Built during the hackathon (Solana Perps & Prediction Markets, from 1 Dec 2026)
+
+v0.1 (the LMSR program, tests, devnet deploy) was built 18–21 Nov 2026, before the event.
+The v0.2 program code (trade fees, Pyth pull/push self-settling price markets, fee withdrawal)
+and the first trading page were written locally on 29 Nov, also before the event (commit
+`ead20ac`, dated as written). Done during the hackathon, with commit dates as made:
+- Devnet upgrade of the live program to v0.2 and the oracle smoke on the live Pyth feed (1 Dec).
+- A long-running self-settling demo market, a permissionless settlement keeper, and the trading
+  page published on GitHub Pages pointing at it (1 Dec).
+
 ## What it does
 
 | Instruction | Who | Effect |
@@ -132,6 +142,14 @@ Compute: an n = 8 buy that also creates the trader's position uses about
 To regenerate the reference vectors: `python3 scripts/vectors.py`.
 
 ## Trading page (devnet)
+
+**Live: https://halfabillion.github.io/lmsr-sol/app/** — opens the demo market
+[`GctpN5sML22VTEKLdwnNbR8yVnZGAqAcVDR454Uwug29`](https://explorer.solana.com/address/GctpN5sML22VTEKLdwnNbR8yVnZGAqAcVDR454Uwug29?cluster=devnet)
+by default: "SOL/USD at or above $73 at 2026-12-08 20:00 UTC?", b = 200, 0.5% fee, settled by
+anyone from Pyth's push feed within an hour after expiry (`scripts/open-market.ts` opened it,
+`scripts/settle.ts` is the permissionless keeper; details in `docs/DEMO_MARKET_devnet.json`).
+Its collateral is a devnet test mint, so the page is read-only unless you hold that test token;
+`?market=<address>` opens any other lmsr-sol market.
 
 `app/index.html` is a static page (no build step) for one market:
 `app/index.html?market=<market address>[&program=<id>&q=<question>&outcomes=A|B|C]`.
