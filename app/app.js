@@ -56,8 +56,8 @@ async function load() {
     const left = Number(market.expiry) - Date.now() / 1000;
     $("expiry").textContent = `${exp.toUTCString()}${left > 0 ? ` (in ${Math.floor(left / 3600)}h ${Math.floor((left % 3600) / 60)}m)` : " (closed)"}`;
     $("settleRule").textContent = market.oracle === 1
-      ? "Anyone can settle with the one verified Pyth update that covers the expiry second (prev_publish_time < expiry <= publish_time). Nobody can pick the price."
-      : `Anyone can settle with the first Pyth push published within ${market.maxDelay}s after expiry, read from Pyth's own feed account.`;
+      ? "The one Pyth update that covers the expiry second. The settler cannot choose the price."
+      : `First Pyth push within ${market.maxDelay}s after expiry. The settler cannot choose the price.`;
     livePrice();
     settlePanel();
   }
